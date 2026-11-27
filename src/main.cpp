@@ -12,6 +12,8 @@
 
 using namespace vex;
 
+competition Competition;
+
 // Drive constants
 constexpr int MAX_DRIVE_SPEED = 100;
 constexpr int DEAD_ZONE = 5;
@@ -27,6 +29,7 @@ constexpr double CLAW_DOWN_TOLERANCE = TARGET_DEG * 0.1;
 // Control the intake and claw returning states
 bool intake_mode = false;
 bool lift_returning = false;
+double claw_target_deg = 0.0;
 
 // Brain
 brain Brain;
@@ -67,6 +70,7 @@ bool claw_is_down() {
 }
 
 void claw_to(double target_deg) {
+    claw_target_deg = target_deg;
     claw_lift.spinToPosition(target_deg,
         rotationUnits::deg,
         MAX_DRIVE_SPEED,
@@ -76,7 +80,7 @@ void claw_to(double target_deg) {
 }
 
 void move_claw() {
-    claw_to(claw_is_down() ? TARGET_DEG : 0.0);
+    claw_to(claw_target_deg <= CLAW_DOWN_TOLERANCE ? TARGET_DEG : 0.0);
 }
 
 // Callback ButtonY: toggle automatic intake mode
@@ -98,8 +102,7 @@ int clamp(int val) {
     return val;
 }
 
-int main() {
-
+void pre_auton() {
     lift.setStopping(brakeType::hold);
 
     claw_lift.setBrake(brakeType::hold);
@@ -107,15 +110,20 @@ int main() {
 
     // The arm's power-on position is its starting position (0 deg)
     lift.setPosition(0.0, rotationUnits::deg);
+}
 
+void autonomous() {
+    // Agrega aquí tu rutina autónoma
+}
+
+void usercontrol() {
     // Claw down or up (0° | 90°)
     Controller.ButtonX.pressed(move_claw);
 
     // Intake mode (ButtonY toggles it): claw down, intake/claw_intake running and lift dowm
     Controller.ButtonY.pressed(toggle_intake);
 
-    while(true) {
-
+    while (true) {
         int forward = Controller.Axis3.position();
         int turn = Controller.Axis1.position();
 
@@ -174,5 +182,16 @@ int main() {
             claw_intake.stop();
 
         wait(30, timeUnits::msec);
+    }
+}
+
+int main() {
+    Competition.autonomous(autonomous);
+    Competition.drivercontrol(usercontrol);
+
+    pre_auton();
+
+    while (true) {
+        wait(100, timeUnits::msec);
     }
 }
